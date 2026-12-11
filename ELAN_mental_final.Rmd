@@ -1,0 +1,2176 @@
+---
+title: "ELAN_mental_final"
+author: "Yuanyuan Mao"
+date: "2026-12-11"
+output: html_document
+---
+---
+title: "ELAN_mental_code"
+author: "Yuanyuan Mao"
+date: "2026-11-06"
+output: html_document
+---
+
+
+# Setup
+```{r setup, include=FALSE}
+
+Sys.setenv(LANG = "en")
+getwd()
+remove(list = ls())
+
+# dir.raw <- "C:/Users/maoy1/OneDrive - Universiteit Leiden/paper/collaboration_LUMC/data/source/"
+# dir_share <- "C:/Users/maoy1/OneDrive - Universiteit Leiden/paper/collaboration_LUMC/data/result/"
+
+dir.raw <- "D:/One Drive_file/OneDrive - Universiteit Leiden/paper/collaboration_LUMC/data/source/"
+dir_share <- "D:/One Drive_file/OneDrive - Universiteit Leiden/paper/collaboration_LUMC/data/result/"
+
+library(dplyr)
+library(ggplot2)
+library(stringr)
+library(tidyr)
+library(data.table)
+library(plotly)
+library(ggcorrplot)
+library(cluster)
+library(pheatmap) 
+library(tidyverse)
+library(ggh4x)
+library(dplyr)
+library(patchwork)
+library(readODS)
+library(readr)
+
+
+today <- format(Sys.time(), "%Y%m%d"); today
+
+```
+
+
+# Data Load
+## variables
+```{r}
+vars1 <- c("fcv", "fcv_owned", "grass_cov", "shrub_cov", "tree_cov",
+  "avg_height", "lpi", "ai", "cohesion")
+
+vars2 <- c(
+  "NALULC",
+  "golfcourse",
+  "greenbufferzones",
+  "residentialgreen",
+  "agriculture",
+  "basin",
+  "cemetery",
+  "commercial",
+  "construction",
+  "industrial",
+  "institutional",
+  "military",
+  "natural",
+  "park",
+  "parking",
+  "prison",
+  "recreation_ground",
+  "religious",
+  "retail",
+  "water",
+  "wetland"
+)
+
+vars <- c(vars1, vars2)
+
+outc_code <- c("P02", "P06", "P15", "P16", "P17", "P18", "P19", "P72", "P73", "P74", "P75", "P76", "P79", "P98") # 14 codes
+
+# Define the label and order
+label_base <- c(
+  "fcv"               = "FVC",
+  "fcv_owned"         = "FCV Owned",
+  "grass_cov"        = "Grass",
+  "shrub_cov"        = "Shrub",
+  "tree_cov"         = "Tree",
+  "avg_height"        = "Average Height",
+  "lpi"               = "Largest Patch Index",
+  "ai"                = "AI",
+  "cohesion"          = "Patch Cohesion Index",
+  "NALULC"            = "Others",
+  "golfcourse"        = "Golf Course",
+  "greenbufferzones"  = "Roadside Green",
+  "residentialgreen"  = "Residential Green",
+  "agriculture"       = "Agriculture",
+  "basin"             = "Basin",
+  "cemetery"          = "Cemetery",
+  "commercial"        = "Commercial",
+  "construction"      = "Construction",
+  "industrial"        = "Industrial",
+  "institutional"     = "Institutional",
+  "military"          = "Military",
+  "natural"           = "Natural",
+  "park"              = "Park",
+  "parking"           = "Parking",
+  "prison"            = "Prison",
+  "recreation_ground" = "Recreation Ground",
+  "religious"         = "Religious",
+  "retail"            = "Retail",
+  "water"             = "Water",
+  "wetland"           = "Wetland",
+  "INPKKGEM"          = "Pursuing power",
+  "INPPERSBRUT"       = "Gross income",
+  "GBAGESLACHT0.929469093499719"      = "Gender",
+  "GBAGEBOORTEJAAR"       = "Born year",
+  "CONTINENTAS"       = "Asian",
+  "CONTINENTAUS"       = "Australian",
+  "CONTINENTCAR"       = "Africa",
+  "CONTINENTEU"       = "European",
+  "CONTINENTNL"       = "Dutch",
+  "CONTINENTOC"       = "Oceania",
+  "CONTINENTSA"       = "South American",
+  "educationPrimairy"       = "Primary",
+  "educationUniversity/College"       = "University/College",
+  "educationUnknown"       = "Unknown",
+  "educationVocational"       = "Vocational"
+)
+
+response_labels <- c(
+  "P02" = "Stress\ndisorder",
+  "P06" = "Sleeping\ndisorder",
+  "P15" = "Chronic\nalcohol abuse",
+  "P16" = "Acute\nalcohol misuse",
+  "P17" = "Nicotine\ndependence",
+  "P18" = "Medication\nabuse",
+  "P19" = "Drug abuse",
+  # "P72" = "Schizophrenia",
+  # "P73" = "Affective\npsychosis",
+  "P74" = "Anxiety\ndisorder",
+  "P75" = "Somatization",
+  "P76" = "Depression",
+  "P79" = "Phobia",
+  "P98" = "Other\npsychoses"
+)
+
+response_labels2 <- c(
+  "P02" = "P02 Stress\ndisorder",
+  "P06" = "P06 Sleeping\ndisorder",
+  "P15" = "P15 Chronic\nalcohol abuse",
+  "P16" = "P16 Acute\nalcohol misuse",
+  "P17" = "P17 Nicotine\ndependence",
+  "P18" = "P18 Medication\nabuse",
+  "P19" = "P19 Drug abuse",
+  # "P72" = "P72 Schizophrenia",
+  # "P73" = "P73 Affective\npsychosis",
+  "P74" = "P74 Anxiety\ndisorder",
+  "P75" = "P75 Somatization",
+  "P76" = "P76 Depression",
+  "P79" = "P79 Phobia",
+  "P98" = "P98 Other\npsychoses"
+)
+
+response_order <- c(
+  "P02", "P06", "P15", "P16", "P17", "P18", "P19", 
+  # "P72", "P73", 
+  "P74", "P75","P76", "P79", "P98"
+) # ordering
+
+response_order2 <- c(
+  "P18", "P76","P98","P06","P75","P79", "P74", "P02",   "P19", "P17","P16", "P15"
+)
+
+```
+
+
+## dt - 3 coverages
+```{r}
+dt_300_mentalLay <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/coef/coefmatmental300Lay_V5.csv"))
+dt_500_mentalLay <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/coef/coefmatmental500Lay_V5.csv"))
+dt_1000_mentalLay <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/coef/coefmatmental1000Lay_V5.csv"))
+
+
+dt_300_mentalLay[,  buffer := 300]
+dt_500_mentalLay[,  buffer := 500]
+dt_1000_mentalLay[, buffer := 1000]
+
+
+clean_coefmat_m <- function(dt) {
+  dt <- copy(dt)
+  setnames(dt, 1, "V1")
+  dt[, Response  := substr(V1, 1, 3)]
+  dt[, Predictor := trimws(substr(V1, 4, nchar(V1)))]
+  dt[, Predictor := gsub("[()]", "", Predictor)]
+  dt[, V1 := NULL]
+
+  setnames(dt, "Pr(>|z|)", "p")
+
+  dt[, category := case_when(
+    Response %in% c("P15", "P16", "P17", "P19") ~ "Substance\nUse",
+    Response %in% c("P72", "P98")                ~ "Psychotic",
+    Response %in% c("P02", "P74", "P79")         ~ "Stress &\nTrauma",
+    Response %in% c("P73", "P76")                ~ "Mood /\nAffective",
+    Response %in% c("P06")                       ~ "Sleeping",
+    Response %in% c("P75")                       ~ "Somatic",
+    Response %in% c("P18")                       ~ "Behavioral",
+    TRUE ~ NA_character_
+  )]
+
+  dt[, attribute := case_when(
+    Predictor %in% c("fcv", "fcv_owned", "grass_cov", "shrub_cov",
+                      "tree_cov", "avg_height") ~ "Structure",
+    Predictor %in% c("ai", "lpi", "cohesion")    ~ "Landscape",
+    Predictor %in% c("NALULC", "golfcourse", "greenbufferzones",
+                      "residentialgreen", "agriculture", "basin", "cemetery",
+                      "commercial", "construction", "industrial", "institutional",
+                      "military", "parking", "prison", "recreation_ground",
+                      "religious", "retail", "water", "wetland",
+                      "natural", "park") ~ "LULC",
+    TRUE ~ NA_character_
+  )]
+
+  setcolorder(dt, c("buffer", "Response", "Predictor", "category", "attribute",
+                     setdiff(names(dt), c("buffer", "Response", "Predictor", "category", "attribute"))))
+  return(dt)
+}
+
+plot_300_mentalLay  <- clean_coefmat_m(dt_300_mentalLay)
+plot_500_mentalLay  <- clean_coefmat_m(dt_500_mentalLay)
+plot_1000_mentalLay <- clean_coefmat_m(dt_1000_mentalLay)
+
+
+dt_all_mentalLay <- rbindlist(list(plot_300_mentalLay, plot_500_mentalLay, plot_1000_mentalLay))
+
+```
+
+## dt - total fvc
+```{r}
+dt_300_mentalTot <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/coef/coefmatmental300Tot_V5.csv"))
+dt_500_mentalTot <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/coef/coefmatmental500Tot_V5.csv"))
+dt_1000_mentalTot <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/coef/coefmatmental1000Tot_V5.csv"))
+
+
+dt_300_mentalTot[,  buffer := 300]
+dt_500_mentalTot[,  buffer := 500]
+dt_1000_mentalTot[, buffer := 1000]
+
+
+clean_coefmat_m <- function(dt) {
+  dt <- copy(dt)
+  setnames(dt, 1, "V1")
+  dt[, Response  := substr(V1, 1, 3)]
+  dt[, Predictor := trimws(substr(V1, 4, nchar(V1)))]
+  dt[, Predictor := gsub("[()]", "", Predictor)]
+  dt[, V1 := NULL]
+
+  setnames(dt, "Pr(>|z|)", "p")
+
+  dt[, category := case_when(
+    Response %in% c("P15", "P16", "P17", "P19") ~ "Substance\nUse",
+    Response %in% c("P72", "P98")                ~ "Psychotic",
+    Response %in% c("P02", "P74", "P79")         ~ "Stress &\nTrauma",
+    Response %in% c("P73", "P76")                ~ "Mood /\nAffective",
+    Response %in% c("P06")                       ~ "Sleeping",
+    Response %in% c("P75")                       ~ "Somatic",
+    Response %in% c("P18")                       ~ "Behavioral",
+    TRUE ~ NA_character_
+  )]
+
+  dt[, attribute := case_when(
+    Predictor %in% c("fcv", "fcv_owned", "grass_cov", "shrub_cov",
+                      "tree_cov", "avg_height") ~ "Structure",
+    Predictor %in% c("ai", "lpi", "cohesion")    ~ "Landscape",
+    Predictor %in% c("NALULC", "golfcourse", "greenbufferzones",
+                      "residentialgreen", "agriculture", "basin", "cemetery",
+                      "commercial", "construction", "industrial", "institutional",
+                      "military", "parking", "prison", "recreation_ground",
+                      "religious", "retail", "water", "wetland",
+                      "natural", "park") ~ "LULC",
+    TRUE ~ NA_character_
+  )]
+
+  setcolorder(dt, c("buffer", "Response", "Predictor", "category", "attribute",
+                     setdiff(names(dt), c("buffer", "Response", "Predictor", "category", "attribute"))))
+  return(dt)
+}
+
+plot_300_mentalTot  <- clean_coefmat_m(dt_300_mentalTot)
+plot_500_mentalTot  <- clean_coefmat_m(dt_500_mentalTot)
+plot_1000_mentalTot <- clean_coefmat_m(dt_1000_mentalTot)
+
+
+dt_all_mentalTot <- rbindlist(list(plot_300_mentalTot, plot_500_mentalTot, plot_1000_mentalTot))
+
+```
+
+
+# results clean
+## backscale
+```{r}
+# Backscale the estimates to the original unit and IQR unit
+
+dt_raw_env_300 <- fread(paste0(dir_share,"261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/dataToBackTransform/dataToBackTransform_300_V5.csv"))
+dt_raw_env_500 <- fread(paste0(dir_share,"261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/dataToBackTransform/dataToBackTransform_500_V5.csv"))
+dt_raw_env_1000 <- fread(paste0(dir_share,"261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/dataToBackTransform/dataToBackTransform_1000_V5.csv"))
+
+
+clean_backtrans_env <- function(dt, buffer_value) {
+  dt[, c("CONTINENT", "education") := NULL] # delete the column of "CONTINENT" and "education"
+
+  # set the first line as the table line and delete the first line
+  new_names <- trimws(as.character(unlist(dt[1])))
+  new_names[1] <- "V1"
+  setnames(dt, new_names)
+  dt <- dt[-1]
+  value_cols <- names(dt)[-1]
+  
+  
+  # delete the spaces
+  dt[, V1 := trimws(as.character(V1))]
+  dt[, (value_cols) := lapply(
+    .SD, 
+    function(x) trimws(as.character(x))
+  ), .SDcols = value_cols]
+  
+  # extract the characters, eg."Mean:"
+  
+  for (r in 2:5) {
+    dt[r, (value_cols) := lapply(
+      .SD,
+      function(x) trimws(sub("^.*?:", "", x))
+    ), .SDcols = value_cols]
+  }
+  
+  # set the values in V1
+  dt[, V1 := c(
+    "SD",
+    "1st Qu",
+    "Median",
+    "Mean",
+    "3rd Qu",
+    "0s"
+  )]
+  
+  # set everything as numeric
+  dt[, (value_cols) := lapply(.SD, as.numeric),
+     .SDcols = value_cols]
+  
+  # create a line of percent of zero values as "0%"
+  zero_pct <- copy(dt[V1 == "0s"])
+  zero_pct[, V1 := "0%"]
+  zero_pct[, (value_cols) := lapply(
+    .SD,
+    function(x) x / 488333 * 100
+  ), .SDcols = value_cols]
+  dt <- rbind(dt, zero_pct)
+  
+  # add buffer column
+  dt[, buffer := buffer_value]
+  
+  return(dt)
+}
+
+
+dt_backtrans_env_300 <- clean_backtrans_env(dt_raw_env_300, 300)
+dt_backtrans_env_500 <- clean_backtrans_env(dt_raw_env_500, 500)
+dt_backtrans_env_1000 <- clean_backtrans_env(dt_raw_env_1000, 1000)
+
+
+dt_backtrans_env <- rbindlist(
+  list(
+    dt_backtrans_env_300,
+    dt_backtrans_env_500,
+    dt_backtrans_env_1000
+  ),
+  use.names = TRUE
+)
+
+dt_raw_env_scale <- melt(
+  copy(dt_backtrans_env),
+  id.vars = c("V1", "buffer"),
+  variable.name = "Predictor",
+  value.name = "value"
+)
+
+dt_raw_env_scale[, V1 := factor(
+  V1,
+  levels = c("SD", "1st Qu", "Median", "Mean", "3rd Qu", "0s", "0%")
+)]
+
+dt_raw_env_scale <- dcast(
+  dt_raw_env_scale,
+  Predictor + buffer ~ V1,
+  value.var = "value"
+)
+
+dt_raw_env_scale[, IQR := `3rd Qu` - `1st Qu`]
+
+
+# 3 coverages
+dt_all_mentalLay_scale <- dt_all_mentalLay %>%
+  left_join(dt_raw_env_scale %>% select(buffer, Predictor, Mean, SD, IQR, Median),
+            by = c("buffer", "Predictor"))
+
+plot_ready_mLay_scale <- dt_all_mentalLay_scale %>%
+  # Filter to only include your 14 codes and exclude intercept
+  filter(Response %in% outc_code, 
+         Predictor %in% vars
+         # Predictor != "Intercept"
+         ) %>% 
+  mutate(
+    # buffer = factor(buffer, levels = c(300, 500, 1000)),
+    sig = case_when(
+      p < 0.001 ~ "***",
+      p < 0.01  ~ "**",
+      p < 0.05  ~ "*",
+      TRUE      ~ ""
+    ),
+    
+    response_label = factor(
+      response_labels2[as.character(Response)],
+      levels = unname(response_labels2[response_order])
+      ),
+    
+    lwr_95 = Estimate - qnorm(0.975) * Std.Err,
+    upr_95 = Estimate + qnorm(0.975) * Std.Err,
+    
+    OR = exp(Estimate),
+    OR_lwr = exp(lwr_95),
+    OR_upr = exp(upr_95),
+    
+    Est_perunit = Estimate / SD,
+    lwr_95_perunit = lwr_95 / SD, 
+    upr_95_perunit = upr_95 / SD,
+    
+    OR_perunit = exp(Est_perunit),
+    OR_lwr_perunit = exp(lwr_95_perunit),
+    OR_upr_perunit = exp(upr_95_perunit),
+    
+    Est_periqr = Estimate / SD * IQR,   # transform to log_odds at per-original-unit，then multiple by IQR
+    lwr_95_periqr = lwr_95 / SD * IQR,
+    upr_95_periqr = upr_95 / SD * IQR,
+    
+    OR_periqr = exp(Est_periqr),
+    OR_lwr_periqr = exp(lwr_95_periqr),
+    OR_upr_periqr = exp(upr_95_periqr),
+    
+    # Map predictor labels
+    predictor_label = factor(
+      label_base[as.character(Predictor)],  
+      levels = label_base
+    ),
+    # Set response as factor to match your specific order
+    Response = factor(Response, levels = outc_code),
+    
+    # Ensure buffer is ordered correctly
+    buffer = factor(buffer, levels = c("300", "500", "1000")),
+    attribute = factor(attribute, 
+    levels = c("Structure", "Landscape", "LULC")
+  ))
+
+
+# total fcv
+dt_all_mentalTot_scale <- dt_all_mentalTot %>%
+  left_join(dt_raw_env_scale %>% select(buffer, Predictor, Mean, SD, IQR, Median),
+            by = c("buffer", "Predictor"))
+
+
+plot_ready_mTot_scale <- dt_all_mentalTot_scale %>%
+  # Filter to only include your 14 codes and exclude intercept
+  filter(Response %in% outc_code, 
+         Predictor %in% vars
+         # Predictor != "Intercept"
+         ) %>% 
+  mutate(
+    sig = case_when(
+      p < 0.001 ~ "***",
+      p < 0.01  ~ "**",
+      p < 0.05  ~ "*",
+      TRUE      ~ ""
+    ),
+    response_label = factor(
+      response_labels2[as.character(Response)],
+      levels = unname(response_labels2[response_order])
+      ),
+    
+    lwr_95 = Estimate - qnorm(0.975) * Std.Err,
+    upr_95 = Estimate + qnorm(0.975) * Std.Err,
+    
+    OR = exp(Estimate),
+    OR_lwr = exp(lwr_95),
+    OR_upr = exp(upr_95),
+    
+    Est_perunit = Estimate / SD,
+    lwr_95_perunit = lwr_95 / SD, 
+    upr_95_perunit = upr_95 / SD,
+    
+    OR_perunit = exp(Est_perunit),
+    OR_lwr_perunit = exp(lwr_95_perunit),
+    OR_upr_perunit = exp(upr_95_perunit),
+    
+    Est_periqr = Estimate / SD * IQR,   # transform to log_odds at per-original-unit，then multiple by IQR
+    lwr_95_periqr = lwr_95 / SD * IQR,
+    upr_95_periqr = upr_95 / SD * IQR,
+    
+    OR_periqr = exp(Est_periqr),
+    OR_lwr_periqr = exp(lwr_95_periqr),
+    OR_upr_periqr = exp(upr_95_periqr),
+    
+    # Map predictor labels
+    predictor_label = factor(
+      label_base[as.character(Predictor)],  
+      levels = label_base
+    ),
+    # Set response as factor to match your specific order
+    Response = factor(Response, levels = outc_code),
+    # Ensure buffer is ordered correctly
+    buffer = factor(buffer, levels = c("300", "500", "1000")),
+    attribute = factor(attribute, 
+    levels = c("Structure", "Landscape", "LULC")
+  ))
+
+
+```
+
+## dt export
+```{r}
+library(writexl)
+
+# export and read xlsx format
+write_xlsx(
+  plot_ready_mLay_scale,
+  path = paste0(dir_share, "results_full_mentalLay_V5.xlsx")
+)
+
+write_xlsx(
+  plot_ready_mTot_scale,
+  path = paste0(dir_share, "results_full_mentalTot_V5.xlsx"))
+
+# read excels
+# plot_ready_m_scale <- read_excel(paste0(dir_share, "results_full_mentalLay_V5.xlsx"))
+
+
+# export and read csv format
+fwrite(plot_ready_m_scale, file = paste0(dir_share, "results_full_mentalLay_V5.csv"))
+# plot_ready_m_scale <- fread(paste0(dir_share, "results_full_mentalLay_V5.csv"))
+
+
+```
+
+
+# Summary
+
+```{r}
+# prevelance
+
+summary_300 <- read.csv(paste0(dir_share,"261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/summary_stats/summary_stats_300_V5.csv"))
+summary_500 <- read.csv(paste0(dir_share,"261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/summary_stats/summary_stats_500_V5.csv"))
+summary_1000 <- read.csv(paste0(dir_share,"261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/summary_stats/summary_stats_1000_V5.csv"))
+
+
+prevLay_m_300 <- fread(paste0(dir_share,"261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/prevalence/prevalence_mentalLay300_v5.csv"))
+prevLay_m_500 <- fread(paste0(dir_share,"261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/prevalence/prevalence_mentalLay500_v5.csv"))
+prevLay_m_1000 <- fread(paste0(dir_share,"261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/prevalence/prevalence_mentalLay1000_v5.csv"))
+
+prevTot_m_300 <- fread(paste0(dir_share,"261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/prevalence/prevalence_mentalTot300_v5.csv"))
+prevTot_m_500 <- fread(paste0(dir_share,"261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/prevalence/prevalence_mentalTot500_v5.csv"))
+prevTot_m_1000 <- fread(paste0(dir_share,"261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/prevalence/prevalence_mentalTot1000_v5.csv"))
+
+
+prev_TOT <- fread(paste0(dir_share,"261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/prevalence/prevalence_TOTAL.csv"))
+
+```
+
+
+# Diagnostics
+## DHARMa
+```{r}
+library(readODS)
+dharma_mLay_300 <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/diagnostics/DHARMA/DHARMAmentalLay300_V5.csv"))
+dharma_mLay_500 <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/diagnostics/DHARMA/DHARMAmentalLay500_V5.csv"))
+dharma_mLay_1000 <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/diagnostics/DHARMA/DHARMAmentalLay1000_V5.csv"))
+
+
+dharma_mTot_300 <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/diagnostics/DHARMA/DHARMAmentalTot300_V5.csv"))
+dharma_mTot_500 <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/diagnostics/DHARMA/DHARMAmentalTot500_V5.csv"))
+dharma_mTot_1000 <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/diagnostics/DHARMA/DHARMAmentalTot1000_V5.csv"))
+
+
+d300_mentalLay  <- dharma_mLay_300$dispersion
+d500_mentalLay  <- dharma_mLay_500$dispersion
+d1000_mentalLay <- dharma_mLay_1000$dispersion
+darma_mentalLay <- rbind(dharma_mLay_300,dharma_mLay_500,dharma_mLay_1000)
+
+d300_mentalLay_unif  <- dharma_mLay_300$uniformity
+d500_mentalLay_unif  <- dharma_mLay_500$uniformity
+d1000_mentalLay_unif <- dharma_mLay_1000$uniformity
+
+
+den300_mLay_disp  <- density(d300_mentalLay, na.rm = TRUE)
+den500_mLay_disp  <- density(d500_mentalLay, na.rm = TRUE)
+den1000_mLay_disp <- density(d1000_mentalLay, na.rm = TRUE)
+
+ymax_mLay_disp <- max(
+  den300_mLay_disp$y,
+  den500_mLay_disp$y,
+  den1000_mLay_disp$y,
+  na.rm = TRUE
+)
+
+den300_mLay_unif  <- density(d300_mentalLay_unif, na.rm = TRUE)
+den500_mLay_unif  <- density(d500_mentalLay_unif, na.rm = TRUE)
+den1000_mLay_unif <- density(d1000_mentalLay_unif, na.rm = TRUE)
+
+ymax_mLay_unif <- max(
+  den300_mLay_unif$y,
+  den500_mLay_unif$y,
+  den1000_mLay_unif$y,
+  na.rm = TRUE
+)
+
+png(filename = paste0(dir_share, "figure/dharma_mentalLay.png"), width = 10, height = 5, units = "in", res = 300)
+par(mfrow = c(1, 2))
+
+plot(density(d300_mentalLay), col = "#1b9e77", lwd = 2,
+     xlim = range(darma_mentalLay$dispersion, na.rm = TRUE),
+     ylim = c(0, ymax_mLay_disp * 1.05),
+     main = "Dispersion statistic by buffer", xlab = "Dispersion")
+lines(density(d500_mentalLay),  col = "#d95f02", lwd = 2)
+lines(density(d1000_mentalLay), col = "#7570b3", lwd = 2)
+abline(v = 1, lty = 2, col = "grey40")
+legend("topright", legend = c("300", "500", "1000"),
+       col = c("#1b9e77", "#d95f02", "#7570b3"), lwd = 2,
+       title = "Buffer (m)", bty = "n")
+
+
+plot(density(d300_mentalLay_unif), col = "#1b9e77", lwd = 2,
+     xlim = range(c(d300_mentalLay_unif, d500_mentalLay_unif, d1000_mentalLay_unif), na.rm = TRUE),
+     ylim = c(0, ymax_mLay_unif * 1.05),
+     main = "Uniformity test statistic by buffer", xlab = "Uniformity")
+lines(density(d500_mentalLay_unif),  col = "#d95f02", lwd = 2)
+lines(density(d1000_mentalLay_unif), col = "#7570b3", lwd = 2)
+abline(v = 1, lty = 2, col = "grey40")
+legend("topright", legend = c("300", "500", "1000"),
+       col = c("#1b9e77", "#d95f02", "#7570b3"), lwd = 2,
+       title = "Buffer (m)", bty = "n")
+
+dev.off() 
+
+
+```
+
+
+## AUC
+```{r}
+auc_300_mentalLay <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/diagnostics/AUC/mentalLay300AUCvalues_V5.csv"))
+auc_500_mentalLay <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/diagnostics/AUC/mentalLay500AUCvalues_V5.csv"))
+auc_1000_mentalLay <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/diagnostics/AUC/mentalLay1000AUCvalues_V5.csv"))
+
+auc_300_mentalTot <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/diagnostics/AUC/mentalTot300AUCvalues_V5.csv"))
+auc_500_mentalTot <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/diagnostics/AUC/mentalTot500AUCvalues_V5.csv"))
+auc_1000_mentalTot <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/diagnostics/AUC/mentalTot1000AUCvalues_V5.csv"))
+
+
+```
+
+
+## AIC
+```{r}
+
+aic_v5 <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/diagnostics/AIC/AIC_models_V5.csv"))
+
+```
+
+
+## Comorbidity
+```{r}
+library(patchwork)
+
+cor_300_mentalLay <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/cors/cormatmental300Lay_V5.csv"))
+cor_500_mentalLay <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/cors/cormatmental500Lay_V5.csv"))
+cor_1000_mentalLay <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/cors/cormatmental1000Lay_V5.csv"))
+
+cor_300_CVDLay <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/cors/cormatCVD300Lay_V5.csv"))
+cor_500_CVDLay <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/cors/cormatCVD500Lay_V5.csv"))
+cor_1000_CVDLay <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/cors/cormatCVD1000Lay_V5.csv"))
+
+cor_300_respLay <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/cors/cormatresp300Lay_V5.csv"))
+cor_500_respLay <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/cors/cormatresp500Lay_V5.csv"))
+cor_1000_respLay <- fread(paste0(dir_share, "261012_0500_voorOutputFinal_V5_Joeri Morpurgo_9003/cors/cormatresp1000Lay_V5.csv"))
+
+
+to_matrix <- function(dt) { # average values across buffers
+  dt <- copy(dt)
+  setnames(dt, 1, "V1")
+  as.matrix(dt, rownames = "V1")
+}
+
+
+cor_heatmap <- function(dt, title_text) {
+  ggcorrplot(dt,
+             method = "square",
+             type = "full",
+             lab = F,
+             colors = c("#6D9EC1", "white", "#E46726"),
+             hc.order = F,
+             tl.cex = 7,
+             title = title_text)
+}
+
+# mental
+mat_300_mentalLay  <- to_matrix(cor_300_mentalLay)
+mat_500_mentalLay  <- to_matrix(cor_500_mentalLay)
+mat_1000_mentalLay <- to_matrix(cor_1000_mentalLay)
+mat_avg_mentalLay <- (mat_300_mentalLay + mat_500_mentalLay + mat_1000_mentalLay) / 3
+
+heatm_300_mentalLay  <- cor_heatmap(mat_300_mentalLay,  "300m")
+heatm_500_mentalLay  <- cor_heatmap(mat_500_mentalLay,  "500m")
+heatm_1000_mentalLay <- cor_heatmap(mat_1000_mentalLay, "1000m")
+heatm_avg_mentalLay <- cor_heatmap(mat_1000_mentalLay, "Average")
+
+combined_heatm_mentalLay <- ((heatm_avg_mentalLay | heatm_300_mentalLay) / (heatm_500_mentalLay | heatm_1000_mentalLay)) +
+  plot_layout(guides = "collect") +
+  plot_annotation(
+    # title = "Correlation among mentalLay diagnoses",
+    tag_levels = "a"
+  ) &
+  theme(legend.position = "right")
+
+
+ggsave(filename = paste0(dir_share, "figure/cor_mLay.png"),  plot = combined_heatm_mentalLay,  width = 6,  height= 5,  dpi = 300)
+
+ggsave(filename = paste0(dir_share, "figure/cor_mLay_300.png"),  plot = heatm_300_mentalLay,  width = 6,  height= 5,  dpi = 300)
+
+
+```
+
+
+## Robust: FCV vs. 3 covers
+```{r}
+shared_predictors <- intersect(
+  unique(plot_ready_mLay_scale$Predictor),
+  unique(plot_ready_mTot_scale$Predictor)
+)
+
+shared_predictors
+
+robustness_m <- plot_ready_mLay_scale %>%
+  
+  filter(Predictor %in% shared_predictors) %>%
+  
+  select(
+    buffer,
+    Response,
+    Predictor,
+    predictor_label,
+    OR_type = OR_periqr,
+    p_type = p
+  ) %>%
+  
+  inner_join(
+    plot_ready_mTot_scale %>%
+      filter(Predictor %in% shared_predictors) %>%
+      select(
+        buffer,
+        Response,
+        Predictor,
+        OR_overall = OR_periqr,
+        p_overall = p
+      ),
+    by = c("buffer", "Response", "Predictor")
+  ) %>%
+  
+  mutate(
+    
+    # log OR for symmetric comparison around the null
+    logOR_type = log(OR_type),
+    logOR_overall = log(OR_overall),
+    
+    # direction of association
+    direction_type = ifelse(logOR_type < 0, "Inverse", "Positive"),
+    direction_overall = ifelse(logOR_overall < 0, "Inverse", "Positive"),
+    
+    same_direction = direction_type == direction_overall,
+    
+    # significance
+    sig_type = p_type < 0.05,
+    sig_overall = p_overall < 0.05,
+    same_significance = sig_type == sig_overall,
+    
+    # predictor dimension
+    dimension = ifelse(
+      Predictor %in% c("lpi", "cohesion"),
+      "Spatial morphology",
+      "Land-use context"
+    ),
+    
+    buffer = factor(
+      buffer,
+      levels = c(300, 500, 1000),
+      labels = c("300 m", "500 m", "1000 m")
+    )
+  )
+
+
+
+r_value_m <- cor(
+  robustness_m$logOR_type,
+  robustness_m$logOR_overall,
+  use = "complete.obs"
+)
+
+same_direction_pct <- mean(
+  robustness_m$same_direction,
+  na.rm = TRUE
+) * 100
+
+same_significance_pct <- mean(
+  robustness_m$same_significance,
+  na.rm = TRUE
+) * 100
+
+both_sig <- robustness_m %>%
+  filter(sig_type & sig_overall)
+
+both_sig_same_direction_pct <- mean(
+  both_sig$same_direction,
+  na.rm = TRUE
+) * 100
+
+
+r_value_m
+same_direction_pct
+same_significance_pct
+nrow(both_sig)
+both_sig_same_direction_pct
+
+
+
+p_robustness_m <- ggplot(
+  robustness_m,
+  aes(
+    x = logOR_type,
+    y = logOR_overall,
+    color = dimension
+  )
+) +
+  
+  # identical estimate in both models
+  geom_abline(
+    intercept = 0,
+    slope = 1,
+    linetype = "dashed",
+    linewidth = 0.6,
+    color = "grey50"
+  ) +
+  
+  # null lines: OR = 1 -> log(OR) = 0
+  geom_vline(
+    xintercept = 0,
+    linetype = "dotted",
+    linewidth = 0.4,
+    color = "grey70"
+  ) +
+  
+  geom_hline(
+    yintercept = 0,
+    linetype = "dotted",
+    linewidth = 0.4,
+    color = "grey70"
+  ) +
+  
+  geom_point(
+    size = 2.2,
+    alpha = 0.65
+  ) +
+  
+  # keep x and y on exactly the same scale
+  coord_equal() +
+  
+  labs(
+    x = "Type-vegetation model: log(OR per IQR)",
+    y = "Overall-vegetation model: log(OR per IQR)",
+    color = "Nature dimension",
+    shape = "Buffer"
+  ) +
+  
+  theme_classic(base_size = 11) +
+  
+  theme(
+    legend.position = "bottom",
+    legend.box = "vertical",
+    axis.title = element_text(size = 10),
+    axis.text = element_text(size = 9)
+  )
+
+
+ggsave(filename = paste0(dir_share, "figure/plot_robost_m.png"), plot = p_robustness_m, width = 6, height = 6,  dpi = 300)
+
+```
+
+
+# Plots
+## Plot func - main text
+```{r}
+# Split figures - category + response
+forest_plot2_periqr <- function(data,
+                          predictors,
+                          # category_order = c("Substance Use",  "Stress & Trauma", "Psychotic",
+                          #                     "Mood /Affective", "Sleeping", "Somatic", "Behavioral /Risk"),
+                          label_map     = NULL,
+                          buffer_colors = c("300" = "#1b9e77", "500" = "#d95f02", "1000" = "#7570b3"),
+                          nrow = 1,
+                          ncol = NULL,
+                          x_breaks = NULL) {
+  
+  plot_dt <- data %>%
+    filter(Predictor %in% predictors) %>%
+    mutate(
+      is_sig = sig != "",      
+      category = factor(category),
+      panel_label = if (!is.null(label_map)) {
+        factor(label_map[as.character(Predictor)], levels = label_map[predictors])
+      } else {
+        factor(Predictor, levels = predictors)
+      }
+    )
+  
+  p <- ggplot(plot_dt, aes(x = OR_periqr, y = response_label, color = buffer, group = buffer)) +
+    geom_vline(xintercept = 1, linetype = "dashed", color = "grey50") +
+    geom_errorbarh(aes(xmin = OR_lwr_periqr, xmax = OR_upr_periqr, alpha = is_sig),
+                   width = 0.2, position = position_dodge(width = 0.8, reverse = T)) +
+    geom_point(aes(alpha = is_sig), size = 1, position = position_dodge(width = 0.8, reverse = T) ) +
+    geom_text(aes(x = OR_upr_periqr * 1.005, label = sig),
+              position = position_dodge(width = 0.8, reverse =  T),
+              size = 3.5, hjust = 0, show.legend = FALSE) +
+    scale_color_manual(values = buffer_colors,  breaks = c("300", "500", "1000")) +
+    # scale_color_manual(values = buffer_colors) +
+    scale_alpha_manual(values = c(`TRUE` = 1, `FALSE` = 0.25), guide = "none") +  
+    scale_y_discrete(labels = function(x) {
+    # Remove existing line breaks
+    x <- gsub("\n", " ", x)
+
+    # Move diagnostic codes to the end
+    sub(
+      pattern = "^(P[0-9]{2})\\s+(.+)$",
+      replacement = "\\2 (\\1)",
+      x = x,
+      perl = TRUE
+    )
+  }
+) +
+     facet_grid(category ~ panel_label, 
+               scales = "free",       
+               space = "free_y",    
+               switch = "y") +       
+    
+    labs(x = "Odds Ratio (95% CI) per IQR", y = NULL, color = "Buffer (m)") +
+    theme_minimal(base_size = 11) +
+    theme(
+      panel.grid.major.y = element_blank(),
+      panel.grid.minor = element_blank(),
+      panel.spacing    = unit(0.5, "lines"),
+      panel.border     = element_rect(color = "grey80", fill = NA, linewidth = 0.4),
+      strip.background = element_rect(fill = "grey90", color = "grey80"),
+      strip.text.x       = element_text(face = "bold", size = 9),      # predictor
+      
+      strip.text.y.left = element_text(
+      angle = 0, 
+      face = "bold", 
+      size = 7.5,                           
+      lineheight = 0.9,                     
+      margin = margin(l = 1, r = 1)        
+    ),
+      # strip.text       = element_text(face = "bold", size = 9),
+      strip.placement    = "outside",
+      legend.position  = "bottom"
+    )
+  
+  if (is.null(x_breaks)) {
+    p <- p + scale_x_log10()
+  } else {
+    p <- p + scale_x_log10(breaks = x_breaks)
+  }
+  
+  return(p)
+}
+
+
+```
+
+
+## export - main text
+```{r}
+# 3 coverages
+
+plot_grass_tree_shrub_mLay_periqr <- forest_plot2_periqr(plot_ready_mLay_scale,
+                   predictors = c("grass_cov", "shrub_cov", "tree_cov"),
+                   label_map  = label_base)
+
+plot_lpi_coh_mLay_periqr <- forest_plot2_periqr(plot_ready_mLay_scale,
+                   predictors = c( "lpi", "cohesion"),
+                   label_map  = label_base)
+
+plot_lulc_mLay_periqr <- forest_plot2_periqr(plot_ready_mLay_scale,
+                   predictors = c("NALULC",
+  "golfcourse"       ,
+  "greenbufferzones" ,
+  "residentialgreen"  ,
+  "agriculture"       ,
+  "basin"           ,
+  "cemetery"        ,
+  "commercial"       ,
+  "construction"    ,
+  "industrial"    ,
+  "institutional"   ,
+  "military"        ,
+  "natural"       ,
+  "park"        ,
+  "parking"     ,
+  "prison"          ,
+  "recreation_ground" ,
+  "religious"        ,
+  "retail"         ,
+  "water",
+  "wetland"),
+                   label_map  = label_base)
+
+
+plot_lulcmain_mLay_periqr <- forest_plot2_periqr(plot_ready_mLay_scale,
+                   predictors = c(
+  "greenbufferzones" ,
+  "residentialgreen"  ,
+  # "industrial"    ,
+  # "natural"       ,
+  "park"        ,
+  "water"          ),
+                   label_map  = label_base)
+
+
+ggsave(filename = paste0(dir_share, "figure/plot_structure_mLay_periqr_v5_", today, ".png"), plot = plot_grass_tree_shrub_mLay_periqr, width = 10, height = 6,  dpi = 300)
+ggsave(filename = paste0(dir_share, "figure/plot_lpi_coh_mLay_periqr_v5_", today, ".png"),  plot = plot_lpi_coh_mLay_periqr,  width = 10,  height= 6,  dpi = 300)
+ggsave(filename = paste0(dir_share, "figure/plot_lulc_mLay_periqr_v5_", today, ".png"),  plot = plot_lulc_mLay_periqr,  width = 10,  height= 6,  dpi = 300)
+ggsave(filename = paste0(dir_share, "figure/plot_lulcmain_mLay_periqr_v5_", today, ".png"),  plot = plot_lulcmain_mLay_periqr,  width = 10,  height= 6,  dpi = 300)
+
+
+
+# total fcv
+plot_fcv_mTot_periqr <- forest_plot2_periqr(plot_ready_mTot_scale,
+                   predictors = c("fcv"),
+                   label_map  = label_base)
+
+plot_lpi_coh_mTot_periqr <- forest_plot2_periqr(plot_ready_mTot_scale,
+                   predictors = c( "lpi", "cohesion"),
+                   label_map  = label_base)
+
+plot_lulc_mTot_periqr <- forest_plot2_periqr(plot_ready_mTot_scale,
+                   predictors = c("NALULC",
+  "golfcourse"       ,
+  "greenbufferzones" ,
+  "residentialgreen"  ,
+  "agriculture"       ,
+  "basin"           ,
+  "cemetery"        ,
+  "commercial"       ,
+  "construction"    ,
+  "industrial"    ,
+  "institutional"   ,
+  "military"        ,
+  "natural"       ,
+  "park"        ,
+  "parking"     ,
+  "prison"          ,
+  "recreation_ground" ,
+  "religious"        ,
+  "retail"         ,
+  "water",
+  "wetland"),
+                   label_map  = label_base)
+
+
+plot_lulcmain_mTot_periqr <- forest_plot2_periqr(plot_ready_mTot_scale,
+                   predictors = c(
+  "greenbufferzones" ,
+  "residentialgreen"  ,
+  # "industrial"    ,
+  # "natural"       ,
+  "park"        ,
+  "water"          ),
+                   label_map  = label_base)
+
+ggsave(filename = paste0(dir_share, "figure/plot_structure_mTot_periqr_v5_", today, ".png"), plot = plot_fcv_mTot_periqr, width = 5, height = 6,  dpi = 300)
+ggsave(filename = paste0(dir_share, "figure/plot_lpi_coh_mTot_periqr_v5_", today, ".png"),  plot = plot_lpi_coh_mTot_periqr,  width = 10,  height= 6,  dpi = 300)
+ggsave(filename = paste0(dir_share, "figure/plot_lulc_mTot_periqr_v5_", today, ".png"),  plot = plot_lulc_mTot_periqr,  width = 10,  height= 6,  dpi = 300)
+ggsave(filename = paste0(dir_share, "figure/plot_lulcmain_mTot_periqr_v5_", today, ".png"),  plot = plot_lulcmain_mTot_periqr,  width = 10,  height= 6,  dpi = 300)
+
+```
+
+
+## FVC + 3 covers
+```{r}
+pA <- plot_fcv_mTot_periqr +
+  labs(
+    # tag = "(A)",
+       x = "Odds Ratio (95% CI) per IQR") +
+  theme(
+    plot.tag = element_text(face = "bold", size = 12),
+    plot.tag.position = c(0.32,0.99)
+  )
+
+pB <- plot_grass_tree_shrub_mLay_periqr +
+  labs(
+    # tag = "(B)",
+       x = "Odds Ratio (95% CI) per IQR") +
+  theme(
+    plot.tag = element_text(face = "bold", size = 12),
+    strip.text.y.left = element_blank(), # remove category
+    axis.text.y = element_blank(), # remove response
+    # plot.tag.position = c(0.02, 1),
+    plot.margin = margin(5.5, 5.5, 5.5, 20)
+  )
+
+plot_veg_combined <- pA + pB +
+  plot_layout(
+    widths = c(1, 3),
+    guides = "collect",
+    axis_titles = "collect"
+  ) &
+  theme(
+    legend.position = "bottom"
+  )
+
+ggsave(filename = paste0(dir_share, "figure/plot_structure_m_periqr_v5_", today, ".png"), plot = plot_veg_combined, width = 10, height = 6,  dpi = 300)
+
+```
+
+
+## plots func - suppl
+```{r}
+
+forestplot_detail <- function(
+    data,
+    predictor,
+    predictor_col   = "Predictor",
+    diagnosis_col   = "Response",
+    buffer_col      = "buffer",
+    or_col          = "OR_periqr",
+    lcl_col         = "OR_lwr_periqr",
+    ucl_col         = "OR_upr_periqr",
+    p_col           = "p",
+    diagnosis_order,
+    diagnosis_labels,
+    predictor_title = NULL,
+    buffer_order    = c("300", "500", "1000"),
+    buffer_colors   = c(
+      "300 m"  = "#1b9e77",
+      "500 m"  = "#d95f02",
+      "1000 m" = "#7570b3"
+    ),
+    x_limits         = NULL,
+    log_scale        = FALSE,
+    digits_or        = 2,
+    digits_p         = 3
+) {
+
+
+  # Keep only diagnoses that actually exist in the dataset
+
+  available_diagnoses <- unique(
+    as.character(data[[diagnosis_col]])
+  )
+
+  diagnosis_order <- diagnosis_order[
+    diagnosis_order %in% available_diagnoses
+  ]
+
+  if (length(diagnosis_order) == 0) {
+    stop("None of the diagnoses in diagnosis_order are present in the data.")
+  }
+
+
+  # Prepare data for the selected predictor
+
+  df <- data %>%
+    filter(.data[[predictor_col]] == predictor) %>%
+    transmute(
+      Response = as.character(.data[[diagnosis_col]]),
+
+      # Works for 300, "300", "300 m", etc.
+      buffer = str_extract(
+        as.character(.data[[buffer_col]]),
+        "\\d+"
+      ),
+
+      OR  = .data[[or_col]],
+      LCL = .data[[lcl_col]],
+      UCL = .data[[ucl_col]],
+      P   = .data[[p_col]]
+    )
+
+
+  if (nrow(df) == 0) {
+    stop(
+      paste0("No data found for predictor: ", predictor)
+    )
+  }
+
+
+  if (all(is.na(df$buffer))) {
+    stop(
+      "All buffer values became NA. Please check the format of the buffer column."
+    )
+  }
+
+
+  # Check duplicate diagnosis × buffer combinations
+  duplicate_check <- df %>%
+    count(Response, buffer) %>%
+    filter(n > 1)
+
+  if (nrow(duplicate_check) > 0) {
+    warning(
+      "Some Response × buffer combinations occur more than once."
+    )
+  }
+
+  # Complete diagnosis × buffer structure
+
+  df <- df %>%
+    complete(
+      Response = diagnosis_order,
+      buffer = buffer_order
+    ) %>%
+    mutate(
+
+      diagnosis_label = unname(
+        diagnosis_labels[Response]
+      ),
+
+      # Fall back to P-code if label is unavailable
+      diagnosis_label = ifelse(
+        is.na(diagnosis_label),
+        Response,
+        diagnosis_label
+      ),
+
+      buffer_label = factor(
+        paste0(buffer, " m"),
+        levels = paste0(buffer_order, " m")
+      )
+    )
+
+
+
+  # 4. Create y positions
+
+  n_diag <- length(diagnosis_order)
+  n_buf  <- length(buffer_order)
+
+  # Gap between diagnosis groups
+  gap <- 0.75
+
+  df <- df %>%
+    mutate(
+      diag_index = match(
+        Response,
+        diagnosis_order
+      ),
+
+      buf_index = match(
+        buffer,
+        buffer_order
+      ),
+
+      y =
+        (n_diag - diag_index) * (n_buf + gap) +
+        (n_buf - buf_index + 1)
+    )
+
+
+  # Diagnosis label sits in the middle of the 3 buffer rows
+  diagnosis_pos <- df %>%
+    group_by(
+      Response,
+      diagnosis_label
+    ) %>%
+    summarise(
+      y_mid = mean(y),
+      y_min = min(y),
+      .groups = "drop"
+    )
+
+
+  # Horizontal separators between diagnoses
+  sep_y <- diagnosis_pos$y_min[
+    -nrow(diagnosis_pos)
+  ] - 0.45
+
+
+  #  Format numerical results
+
+  df <- df %>%
+    mutate(
+
+      OR_CI = ifelse(
+        is.na(OR) | is.na(LCL) | is.na(UCL),
+        "",
+        sprintf(
+          paste0(
+            "%.", digits_or, "f ",
+            "(%.", digits_or, "f, ",
+            "%.", digits_or, "f)"
+          ),
+          OR,
+          LCL,
+          UCL
+        )
+      ),
+
+      p_text = case_when(
+        is.na(P)   ~ "",
+        P < 0.001  ~ "<0.001",
+        TRUE ~ formatC(
+          P,
+          format = "f",
+          digits = digits_p
+        )
+      ),
+
+      # Fade non-significant associations
+      
+      plot_alpha = case_when(
+        is.na(P) ~ 1,
+        P < 0.05 ~ 1,
+        TRUE     ~ 0.35
+      )
+    )
+
+
+  # Determine OR x-axis range
+
+  if (is.null(x_limits)) {
+
+    xmin <- min(
+      c(df$LCL, 1),
+      na.rm = TRUE
+    )
+
+    xmax <- max(
+      c(df$UCL, 1),
+      na.rm = TRUE
+    )
+
+    span <- xmax - xmin
+
+    if (!is.finite(span) || span == 0) {
+      span <- 0.1
+    }
+
+    pad <- span * 0.08
+
+    x_limits <- c(
+      xmin - pad,
+      xmax + pad
+    )
+  }
+
+  #  Common vertical scale for ALL three panels
+
+  ymax <- max(df$y) + 1.4
+
+  common_y_scale <- scale_y_continuous(
+    limits = c(
+      0,
+      ymax + 0.4
+    ),
+    expand = expansion(mult = 0)
+  )
+
+
+  #  LEFT PANEL: diagnosis labels
+
+  left_panel <- ggplot() +
+
+    geom_text(
+      data = diagnosis_pos,
+      aes(
+        x = 0,
+        y = y_mid,
+        label = diagnosis_label
+      ),
+      hjust = 0,
+      size = 3.2,
+      lineheight = 0.95
+    ) +
+
+    geom_hline(
+      yintercept = sep_y,
+      colour = "grey85",
+      linewidth = 0.4
+    ) +
+
+    annotate(
+      "text",
+      x = 0,
+      y = ymax,
+      label = "Diagnosis",
+      hjust = 0,
+      fontface = "bold",
+      size = 3.4
+    ) +
+
+    common_y_scale +
+
+    coord_cartesian(
+      xlim = c(0, 0.60),
+      clip = "off"
+    ) +
+
+    theme_void() +
+
+    theme(
+      plot.margin = margin(
+        t = 5,
+        r = 0,
+        b = 5,
+        l = 5
+      )
+    )
+
+
+  #  MIDDLE PANEL: forest plot
+
+  mid_panel <- ggplot(
+    df,
+    aes(
+      x = OR,
+      y = y,
+      colour = buffer_label
+    )
+  ) +
+
+    # OR = 1 reference line
+    geom_vline(
+      xintercept = 1,
+      linetype = "dashed",
+      colour = "grey45",
+      linewidth = 0.5
+    ) +
+
+    # 95% CI
+    geom_errorbarh(
+      aes(
+        xmin = LCL,
+        xmax = UCL,
+        alpha = plot_alpha
+      ),
+      height = 0.13,
+      linewidth = 0.65,
+      na.rm = TRUE
+    ) +
+
+    # Same point shape for all buffers
+    geom_point(
+      aes(
+        alpha = plot_alpha
+      ),
+      shape = 16,
+      size = 2.3,
+      na.rm = TRUE
+    ) +
+
+    geom_hline(
+      yintercept = sep_y,
+      colour = "grey85",
+      linewidth = 0.4
+    ) +
+
+    common_y_scale +
+
+    scale_colour_manual(
+      name = NULL,
+      values = buffer_colors,
+      drop = FALSE
+    ) +
+
+    # use alpha values directly, without creating another legend
+    scale_alpha_identity(
+      guide = "none"
+    ) +
+
+    labs(
+      x = "Odds ratio",
+      y = NULL
+    ) +
+
+    guides(
+      colour = guide_legend(
+        nrow = 1,
+        byrow = TRUE,
+        override.aes = list(
+          shape = 16,
+          size = 2.5,
+          alpha = 1
+        )
+      )
+    ) +
+
+    theme_minimal(
+      base_size = 10
+    ) +
+
+    theme(
+      panel.grid.major.y = element_blank(),
+      panel.grid.minor = element_blank(),
+
+      axis.text.y = element_blank(),
+      axis.ticks.y = element_blank(),
+
+      legend.position = "bottom",
+      legend.direction = "horizontal",
+      legend.justification = "center",
+
+      legend.text = element_text(
+        size = 9
+      ),
+
+      legend.spacing.x = unit(
+        3,
+        "pt"
+      ),
+
+      legend.margin = margin(
+        t = 2,
+        r = 0,
+        b = 0,
+        l = 0
+      ),
+
+      plot.margin = margin(
+        t = 5,
+        r = 0,
+        b = 2,
+        l = 0
+      )
+    )
+
+
+  if (log_scale) {
+
+    mid_panel <- mid_panel +
+      scale_x_log10(
+        limits = x_limits
+      )
+
+  } else {
+
+    mid_panel <- mid_panel +
+      scale_x_continuous(
+        limits = x_limits
+      )
+  }
+
+  # RIGHT PANEL: OR (95% CI) + p-value
+
+  right_panel <- ggplot() +
+
+    geom_text(
+      data = df,
+      aes(
+        x = 0,
+        y = y,
+        label = OR_CI
+      ),
+      hjust = 0,
+      size = 3.0
+    ) +
+
+    geom_text(
+      data = df,
+      aes(
+        x = 0.62,
+        y = y,
+        label = p_text
+      ),
+      hjust = 1,
+      size = 3.0
+    ) +
+
+    geom_hline(
+      yintercept = sep_y,
+      colour = "grey85",
+      linewidth = 0.4
+    ) +
+
+    annotate(
+      "text",
+      x = 0,
+      y = ymax,
+      label = "OR (95% CI)",
+      hjust = 0,
+      fontface = "bold",
+      size = 3.4
+    ) +
+
+    annotate(
+      "text",
+      x = 0.62,
+      y = ymax,
+      label = "p-value",
+      hjust = 1,
+      fontface = "bold",
+      size = 3.4
+    ) +
+
+    common_y_scale +
+
+    coord_cartesian(
+      xlim = c(0, 0.65),
+      clip = "off"
+    ) +
+
+    theme_void() +
+
+    theme(
+      plot.margin = margin(
+        t = 5,
+        r = 5,
+        b = 5,
+        l = 0
+      )
+    )
+
+
+  # Combine panels
+
+  if (is.null(predictor_title)) {
+    predictor_title <- predictor
+  }
+
+
+  final_plot <-
+    left_panel +
+    mid_panel +
+    right_panel +
+
+    plot_layout(
+      widths = c(
+        1.45,  # diagnosis
+        3.40,  # forest plot
+        2.25   # OR + p-value
+      )
+    ) +
+
+    plot_annotation(
+      title = predictor_title,
+      theme = theme(
+        plot.title = element_text(
+          face = "bold",
+          hjust = 0.5,
+          size = 11,
+          margin = margin(
+            b = 3
+          )
+        )
+      )
+    )
+
+
+  return(final_plot)
+}
+
+
+
+```
+
+
+## export - suppl
+```{r}
+
+tot_predictor <- "fcv"   # from plot_ready_mTot_scale
+
+# Other 9 predictors from plot_ready_mLay_scale
+lay_predictors <- c(
+  "grass_cov",
+  "shrub_cov",
+  "tree_cov",
+  "lpi",
+  "cohesion",
+  "greenbufferzones",
+  "residentialgreen",
+  "park",
+  "water"
+)
+
+
+# Titles displayed on the figures
+predictor_titles <- c(
+  "fvc"               = "Fractional vegetation cover (FVC)",
+  "grass_cov"         = "Grass cover",
+  "shrub_cov"         = "Shrub cover",
+  "tree_cov"          = "Tree cover",
+  "lpi"               = "Largest Patch Index (LPI)",
+  "cohesion"          = "Vegetation cohesion",
+  "greenbufferzones"  = "Roadside green",
+  "residentialgreen"  = "Residential green",
+  "park"              = "Park area",
+  "water"             = "Water"
+)
+
+predictor_titles <- c(
+  "fcv"               = "Fractional vegetation cover (FVC)",
+  "grass_cov"         = "Grass cover",
+  "shrub_cov"         = "Shrub cover",
+  "tree_cov"          = "Tree cover",
+  "lpi"               = "Largest Patch Index (LPI)",
+  "cohesion"          = "Patch Cohesion Index",
+  "greenbufferzones"  = "Roadside green",
+  "residentialgreen"  = "Residential green",
+  "park"              = "Park area",
+  "water"             = "Water"
+)
+
+
+forestplots <- list()
+forestplots[[tot_predictor]] <- forestplot_detail(
+  data = plot_ready_mTot_scale,
+  predictor = tot_predictor,
+
+  predictor_col = "Predictor",
+  diagnosis_col = "Response",
+  buffer_col = "buffer",
+
+  or_col = "OR_periqr",
+  lcl_col = "OR_lwr_periqr",
+  ucl_col = "OR_upr_periqr",
+  p_col = "p",
+
+  diagnosis_order = response_order2,
+  diagnosis_labels = response_labels2,
+
+  predictor_title = predictor_titles[[tot_predictor]]
+)
+
+# 9 predictors from vegetation-type model
+
+for (pred in lay_predictors) {
+
+  forestplots[[pred]] <- forestplot_detail(
+    data = plot_ready_mLay_scale,
+    predictor = pred,
+
+    predictor_col = "Predictor",
+    diagnosis_col = "Response",
+    buffer_col = "buffer",
+
+    or_col = "OR_periqr",
+    lcl_col = "OR_lwr_periqr",
+    ucl_col = "OR_upr_periqr",
+    p_col = "p",
+
+    diagnosis_order = response_order2,
+    diagnosis_labels = response_labels2,
+
+    predictor_title = predictor_titles[[pred]]
+  )
+}
+
+
+output_dir <- paste0(dir_share, "figure")
+for (pred in names(forestplots)) {
+  ggsave(
+    filename = file.path(
+      output_dir,
+      paste0("forestplot_", pred, ".png")
+    ),
+
+    plot = forestplots[[pred]],
+    width = 5,
+    height = 6,
+    dpi = 300
+  )
+}
+
+
+
+```
+
+
+# region map
+```{r}
+library(sf)
+library(ggplot2)
+library(dplyr)
+library(ggspatial)
+library(ggrepel)
+library(cowplot)
+library(prettymapr)
+library(patchwork) 
+library(terra)
+library(tidyterra)
+
+# OSM as the background + greater Hague area as the main plot + nl as the inset
+
+nl <- st_read(paste0(dir_share, "netherlands_Netherlands_Country_Boundary/netherlands_Netherlands_Country_Boundary.shp"))|>
+  st_transform(3857)
+
+GHague <- st_read(paste0(dir_share, "Ecotip_AOI.shp"))|>
+  st_make_valid() |>
+  st_transform(3857)
+
+# fvc_52024 <- rast("C:/Users/maoy1/OneDrive - Universiteit Leiden/paper/collaboration_LUMC/data/fvc/zuid holland_landscape52024.tif")
+fvc_52024 <- rast("D:/One Drive_file/OneDrive - Universiteit Leiden/paper/collaboration_LUMC/data/fvc/zuid holland_landscape52024.tif")
+
+
+
+# Major cities
+
+cities_local <- data.frame(
+  city = c("Leiden", "Delft", "Gouda", "Zoetermeer", "The Hague"),
+  lon  = c(4.4933, 4.3571, 4.7107, 4.4931, 4.3007),
+  lat  = c(52.1601, 52.0116, 52.0167, 52.0607, 52.0705)
+)
+
+cities_sf <- st_as_sf(
+  cities_local,
+  coords = c("lon", "lat"),
+  crs = 4326
+) |>
+  st_transform(3857)
+
+cities_xy <- cbind(
+  cities_local,
+  st_coordinates(cities_sf)
+)
+
+
+# settings
+study_color <- "#b30000"
+study_lwd   <- 0.8
+
+frame_color <- "black"
+frame_lwd   <- 0.7
+
+veg_color <- "#238b45"
+veg_alpha <- 0.55
+
+# Main map padding
+main_padding        <- 0.05
+main_bottom_padding <- 0.01
+
+# Inset settings
+inset_padding   <- 0.05
+inset_size      <- 0.23
+inset_clearance <- 0.015
+
+
+# Crop and mask vegetation to study area
+GHague_vect <- vect(
+  st_transform(GHague, terra::crs(fvc_52024))
+)
+
+veg <- crop(fvc_52024, GHague_vect)
+veg <- mask(veg, GHague_vect)
+
+veg <- aggregate(
+  veg,
+  fact = 5,
+  fun = "mean",
+  na.rm = TRUE
+)
+
+veg <- ifel(veg >= 0.5, 1, NA)
+
+veg <- project(
+  veg,
+  "EPSG:3857",
+  method = "near"
+)
+
+veg <- mask(veg, vect(GHague))
+
+veg_df <- as.data.frame(
+  veg,
+  xy = TRUE,
+  na.rm = TRUE
+)
+
+
+# Map extent and inset position
+
+get_extent <- function(x, padding) {
+
+  bb <- st_bbox(x)
+
+  xlim <- as.numeric(bb[c("xmin", "xmax")])
+  ylim <- as.numeric(bb[c("ymin", "ymax")])
+
+  list(
+    x = xlim + c(-1, 1) * diff(xlim) * padding,
+    y = ylim + c(-1, 1) * diff(ylim) * padding
+  )
+}
+
+main_extent  <- get_extent(GHague, main_padding)
+inset_extent <- get_extent(nl, inset_padding)
+
+bb <- st_bbox(GHague)
+
+study_ymin <- as.numeric(bb["ymin"])
+study_ymax <- as.numeric(bb["ymax"])
+study_height <- study_ymax - study_ymin
+
+main_width <- diff(main_extent$x)
+
+
+# Inset dimensions, preserving geographical aspect ratio
+
+inset_width <- main_width * inset_size
+
+inset_height <- inset_width *
+  diff(inset_extent$y) / diff(inset_extent$x)
+
+clearance <- main_width * inset_clearance
+
+
+# Inset directly touches the right edge
+
+right <- main_extent$x[2]
+left  <- right - inset_width
+
+
+# Check only the study area underneath the inset
+
+inset_strip <- st_as_sfc(
+  st_bbox(
+    c(
+      xmin = left - clearance,
+      xmax = right + clearance,
+      ymin = study_ymin - clearance,
+      ymax = study_ymax + clearance
+    ),
+    crs = st_crs(GHague)
+  )
+)
+
+study_right <- st_intersection(
+  st_geometry(GHague),
+  inset_strip
+)
+
+# Northernmost study-area point underneath the inset
+
+right_ymax <- -Inf
+
+if (length(study_right) > 0 &&
+    !all(st_is_empty(study_right))) {
+
+  right_ymax <- as.numeric(
+    st_bbox(study_right)["ymax"]
+  )
+}
+
+# Also avoid city points underneath the inset
+
+right_ymax <- max(
+  right_ymax,
+  cities_xy$Y[cities_xy$X >= left - clearance]
+)
+
+
+# Extend northward only when necessary
+
+main_extent$y[2] <- max(
+  main_extent$y[2],
+  right_ymax + inset_height + clearance
+)
+
+
+# Add bottom padding to keep the study area centered
+# and slightly above the vertical center
+
+top_padding <- main_extent$y[2] - study_ymax
+
+bottom_padding <- max(
+  study_height * main_bottom_padding,
+  top_padding +
+    study_height * (main_bottom_padding - main_padding)
+)
+
+main_extent$y[1] <- study_ymin - bottom_padding
+
+
+# Inset directly touches the top edge
+
+top    <- main_extent$y[2]
+bottom <- top - inset_height
+
+
+
+# Common map theme
+map_theme <- theme(
+
+  panel.grid = element_blank(),
+  axis.title = element_blank(),
+  legend.position = "none",
+
+  panel.background = element_rect(
+    fill = "white",
+    color = NA
+  ),
+
+  plot.background = element_rect(
+    fill = "white",
+    color = NA
+  ),
+
+  panel.border = element_rect(
+    color = frame_color,
+    fill = NA,
+    linewidth = frame_lwd
+  )
+)
+
+
+# Main map
+p_osm_fvc <- ggplot() +
+
+  # OSM basemap
+
+  annotation_map_tile(
+    type = "osm",
+    zoom = 12,
+    cachedir = "osm_cache"
+  ) +
+
+  # Vegetation
+
+  geom_raster(
+    data = veg_df,
+    aes(x, y),
+    fill = veg_color,
+    alpha = veg_alpha
+  ) +
+
+  # Study area boundary
+
+  geom_sf(
+    data = GHague,
+    fill = NA,
+    color = study_color,
+    linewidth = study_lwd
+  ) +
+
+  # Major cities
+
+  geom_sf(
+    data = cities_sf,
+    color = "black",
+    size = 1.6
+  ) +
+
+  geom_text_repel(
+    data = cities_xy,
+    aes(X, Y, label = city),
+    size = 4,
+    fontface = "bold",
+    bg.color = "white",
+    bg.r = 0.12,
+    seed = 123
+  ) +
+
+  # Map extent
+
+  coord_sf(
+    crs = st_crs(GHague),
+    xlim = main_extent$x,
+    ylim = main_extent$y,
+    expand = FALSE,
+    datum = st_crs(4326)
+  ) +
+
+  # Scale bar and north arrow
+
+  annotation_scale(
+    location = "bl",
+    width_hint = 0.25
+  ) +
+
+  annotation_north_arrow(
+    location = "tl",
+    which_north = "true",
+    style = north_arrow_fancy_orienteering
+  ) +
+
+  theme_minimal(base_size = 10) +
+
+  map_theme +
+
+  theme(
+    axis.text = element_text(
+      size = 8.5,
+      color = "black"
+    ),
+
+    axis.ticks = element_line(
+      color = "black",
+      linewidth = 0.3
+    ),
+
+    plot.margin = margin(5, 5, 5, 5)
+  )
+
+
+
+# Inset map
+p_inset <- ggplot() +
+
+  geom_sf(
+    data = nl,
+    fill = "grey90",
+    color = "grey45",
+    linewidth = 0.3
+  ) +
+
+  geom_sf(
+    data = GHague,
+    fill = study_color,
+    color = study_color,
+    linewidth = study_lwd
+  ) +
+
+  coord_sf(
+    crs = st_crs(GHague),
+    xlim = inset_extent$x,
+    ylim = inset_extent$y,
+    expand = FALSE,
+    datum = NA
+  ) +
+
+  theme_void() +
+
+  map_theme +
+
+  theme(
+    plot.margin = margin(0, 0, 0, 0)
+  )
+
+
+
+# Combine maps
+map <- p_osm_fvc +
+
+  inset_element(
+    cowplot::get_panel(p_inset),
+    left = 1 - inset_size,
+    bottom = 1 -
+      inset_height / diff(main_extent$y),
+    right = 1,
+    top = 1,
+    align_to = "panel",
+    clip = TRUE
+  )
+
+map
+
+
+ggsave(paste0(dir_share, "figure/study_area_veg_osm_inset_", today, ".png"), map, width = 8, height = 8, dpi = 300)
+
+
+
+```
+
